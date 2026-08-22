@@ -4,10 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>同値ババ抜き</title>
+    <!-- Firebase -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <!-- KaTeX (数式描画) -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <!-- Sortable.js (ドラッグ並び替え用) -->
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+
     <style>
         body { font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #f0f2f5; color: #333; margin: 0; padding: 20px; }
         .container { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); max-width: 400px; margin: 50px auto; text-align: center; border-top: 5px solid #2980b9; }
@@ -54,8 +59,13 @@
         .card.selected { border: 3px solid #2ecc71; transform: translateY(-8px); box-shadow: 0 6px 12px rgba(46, 204, 113, 0.2); background-color: #f0fbf4; }
         
         .drawn-card { border: 2px solid #3498db; box-shadow: 0 0 8px rgba(52, 152, 219, 0.4); background-color: #ebf5fb; }
-        .card-wrapper { display: flex; flex-direction: column; align-items: center; }
+        .card-wrapper { display: flex; flex-direction: column; align-items: center; cursor: grab; }
+        .card-wrapper:active { cursor: grabbing; }
         .drawn-label { font-size: 11px; font-weight: bold; color: #3498db; margin-top: 6px; letter-spacing: 0.5px; }
+
+        /* ドラッグ中のデザイン */
+        .sortable-ghost { opacity: 0.4; }
+        .sortable-drag { cursor: grabbing !important; }
 
         .card-back { width: 95px; height: 140px; background: repeating-linear-gradient(135deg, #34495e, #34495e 10px, #2c3e50 10px, #2c3e50 20px); border: none; cursor: pointer; }
         .card-back:hover { transform: translateY(-8px); box-shadow: 0 8px 15px rgba(0,0,0,0.2); }
@@ -89,6 +99,7 @@
                 見た目が違うけれど値が同じ（同値）数式のカードを2枚選んでペアにして捨てるゲームです。</p>
                 <p><strong>ポイントの仕組み：</strong><br>
                 手札が0枚になった「上がり順」に応じて高いポイントを獲得できます。ただし、間違ったペアを捨てようとすると -1pt のペナルティになり、最終的な順位は「総合ポイント」で決まります！</p>
+                <p>※カードはドラッグ（スマホの場合は少し長押ししてから移動）で自由に並び替えができます。</p>
             </div>
 
             <div class="input-group">
@@ -109,6 +120,7 @@
         </div>
     </div>
 
+    <!-- ゲーム画面 -->
     <div id="gameArea">
         <div id="playerTurnList"></div>
 
@@ -145,10 +157,11 @@
         </div>
     </div>
 
+    <!-- リザルト画面 -->
     <div id="resultArea" style="display:none; max-width: 700px; margin: 30px auto; text-align: center;">
         <h1 style="color: #2c3e50; border-bottom: 3px solid #2980b9; padding-bottom:15px;">ゲーム終了・結果発表</h1>
         <div id="finalRanking" style="margin-top: 30px;"></div>
-        <h3 style="margin-top: 50px; color:#34495e; border-bottom: 1px solid #bdc3c7; padding-bottom:10px;">正解のペア一覧</h3>
+        <h3 style="margin-top: 50px; color:#34495e; border-bottom: 1px solid #bdc3c7; padding-bottom:10px;">正解のペア（グループ）一覧</h3>
         <div id="correctPairsDiv"></div>
     </div>
 
@@ -168,6 +181,7 @@
         let myPlayerId = ""; let currentRoomId = ""; let roomData = null; let allPlayersData = []; let myData = null;         
         let myHandData = []; let selectedCards = []; let timerInterval = null; let lastNotifiedTime = 0;  
         let lastStatus = ""; let lastPhase = ""; let lastTurn = "";
+        let sortableHand = null; // ★ 並び替えライブラリ用の変数
 
         document.getElementById('joinBtn').addEventListener('click', async () => {
             const name = document.getElementById('playerName').value.trim();
@@ -183,8 +197,33 @@
                 document.getElementById('loginArea').style.display = "none"; document.getElementById('waitingArea').style.display = "block";
                 document.getElementById('roomTitle').textContent = document.getElementById('groupSelect').options[document.getElementById('groupSelect').selectedIndex].text + " 待機室";
                 listenToGame(); listenToMyPersonalData();
+                initSortable(); // ★ ドラッグの準備
             } catch (error) { alert("エラー: " + error.message); document.getElementById('joinBtn').textContent = "入室する"; document.getElementById('joinBtn').disabled = false; }
         });
+
+        // ★ 並び替え機能の初期化
+        function initSortable() {
+            if (!sortableHand) {
+                sortableHand = new Sortable(document.getElementById('hand'), {
+                    animation: 150,
+                    delay: 150, // スマホのスクロールと誤動作しないように長押し(0.15秒)でドラッグ開始
+                    delayOnTouchOnly: true,
+                    onEnd: async function () {
+                        // 並び替えが終わったら、新しい順序を手札データに反映する
+                        const newHand = [];
+                        const wrappers = document.getElementById('hand').querySelectorAll('.card-wrapper');
+                        wrappers.forEach(w => {
+                            const id = parseInt(w.dataset.cardId);
+                            const card = myHandData.find(c => c.id === id);
+                            if (card) newHand.push(card);
+                        });
+                        myHandData = newHand;
+                        // データベースにも並び替え後の状態を保存する
+                        await db.collection("rooms").doc(currentRoomId).collection("players").doc(myPlayerId).update({ hand: myHandData });
+                    }
+                });
+            }
+        }
 
         function listenToGame() {
             db.collection("rooms").doc(currentRoomId).onSnapshot((doc) => {
@@ -251,7 +290,7 @@
 
         async function handleWin() {
             const finishedCount = allPlayersData.filter(p => p.isFinished).length;
-            const myFinishOrder = finishedCount + 1; // 順位ではなく「着順」として計算
+            const myFinishOrder = finishedCount + 1; 
             const totalN = roomData.playerIds.length;
             let earnedPoints = (myFinishOrder < totalN) ? (totalN - myFinishOrder + 1) : 0; 
             
@@ -286,7 +325,6 @@
 
                 if (p.isFinished) {
                     badge.classList.add("finished");
-                    // 修正：ゲーム中の表示を「〇位」から「〇着」に変更
                     badge.textContent = `${p.name} (${p.rank}着)`;
                 } else if (roomData.status === 'playing' && roomData.turn === p.id) {
                     badge.classList.add("active");
@@ -403,6 +441,9 @@
             const hDiv = document.getElementById('hand'); hDiv.innerHTML = ''; selectedCards = []; document.getElementById('discardBtn').disabled = true;
             myHandData.forEach(cardData => {
                 const wrapper = document.createElement('div'); wrapper.className = 'card-wrapper';
+                // ★ IDを付与してドラッグ後もデータを追えるようにする
+                wrapper.dataset.cardId = cardData.id;
+
                 const cardE = document.createElement('div'); cardE.className = 'card';
                 katex.render(cardData.math, cardE, { throwOnError: false });
 
@@ -459,17 +500,13 @@
         function showFinalResults() {
             const rankingDiv = document.getElementById('finalRanking'); rankingDiv.innerHTML = '';
             
-            // ★ポイント順にソートするよう修正
             const sortedPlayers = [...allPlayersData].sort((a, b) => b.score - a.score);
 
             let currentRank = 1;
             let previousScore = null;
 
             sortedPlayers.forEach((p, index) => {
-                // 同点処理の計算
-                if (previousScore !== null && p.score < previousScore) {
-                    currentRank = index + 1;
-                }
+                if (previousScore !== null && p.score < previousScore) { currentRank = index + 1; }
                 previousScore = p.score;
 
                 const div = document.createElement('div');
