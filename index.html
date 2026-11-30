@@ -1,543 +1,968 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>同値ババ抜き</title>
-    <!-- Firebase -->
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
-    <!-- KaTeX (数式描画) -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
-    <!-- Sortable.js (ドラッグ並び替え用) -->
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>同値ババ抜き</title>
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+<!-- KaTeX (数式描画) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+<!-- Sortable.js (ドラッグ並び替え用) バージョン固定 -->
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 
-    <style>
-        body { font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #f0f2f5; color: #333; margin: 0; padding: 20px; }
-        .container { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); max-width: 400px; margin: 50px auto; text-align: center; border-top: 5px solid #2980b9; }
-        h2 { color: #2c3e50; margin-top: 0; border-bottom: 2px solid #ecf0f1; padding-bottom: 10px; margin-bottom: 20px; }
-        
-        .rules-box { background: #ecf0f1; border-left: 4px solid #3498db; padding: 15px; margin-bottom: 20px; text-align: left; font-size: 13px; line-height: 1.6; color: #34495e; border-radius: 0 4px 4px 0; }
-        .rules-box h3 { margin: 0 0 10px 0; font-size: 15px; color: #2980b9; }
+<style>
+    :root {
+        --primary: #2980b9; --primary-l: #3498db;
+        --green: #27ae60; --green-l: #2ecc71;
+        --orange: #e67e22; --red: #e74c3c; --red-d: #c0392b; --purple: #8e44ad;
+        --text: #2c3e50; --muted: #7f8c8d; --border: #e1e5ea; --bg: #eef1f5; --panel: #ffffff;
+        --card-w: clamp(92px, 27vw, 140px);
+        --card-h: calc(var(--card-w) * 0.68);
+    }
+    * { box-sizing: border-box; }
+    body {
+        font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Helvetica Neue', Arial, Meiryo, sans-serif;
+        background: var(--bg); color: var(--text); margin: 0; padding: 16px;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .hidden { display: none !important; }
+    .screen { display: none; }
+    .screen.active { display: block; }
 
-        .input-group { margin-bottom: 15px; text-align: left; }
-        .input-group label { display: block; font-weight: bold; margin-bottom: 5px; color: #7f8c8d; font-size: 14px; }
-        select, input[type="text"] { width: 100%; padding: 10px; font-size: 16px; border: 1px solid #bdc3c7; border-radius: 4px; box-sizing: border-box; outline: none; transition: border-color 0.2s; }
-        select:focus, input[type="text"]:focus { border-color: #3498db; }
-        
-        button { width: 100%; padding: 12px; font-size: 16px; font-weight: bold; color: white; border: none; border-radius: 4px; cursor: pointer; transition: 0.2s ease; letter-spacing: 1px; }
-        button:active { transform: scale(0.98); }
-        button:disabled { background-color: #bdc3c7 !important; cursor: not-allowed; transform: none; }
-        
-        .btn-blue { background-color: #3498db; margin-top: 10px; } .btn-blue:hover { background-color: #2980b9; }
-        .btn-green { background-color: #2ecc71; margin-top: 15px; } .btn-green:hover { background-color: #27ae60; }
-        .btn-orange { background-color: #f39c12; margin-top: 10px; } .btn-orange:hover { background-color: #d35400; }
-        .btn-purple { background-color: #9b59b6; margin-top: 15px; } .btn-purple:hover { background-color: #8e44ad; }
-        
-        #waitingArea { display: none; }
-        .player-list { list-style: none; padding: 0; margin: 20px 0; text-align: left; background: #fdfefe; border-radius: 4px; padding: 10px; border: 1px solid #ecf0f1; }
-        .player-list li { padding: 10px; border-bottom: 1px solid #eaeded; font-size: 16px; font-weight: bold; color: #2c3e50; display: flex; justify-content: space-between; }
-        .player-list li:last-child { border-bottom: none; }
-        .status-msg { color: #f39c12; font-weight: bold; margin-bottom: 10px; font-size: 16px; }
+    .panel { background: var(--panel); border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.08); padding: 24px; }
+    .narrow { max-width: 440px; margin: 24px auto; }
+    .accent-top { border-top: 5px solid var(--primary); }
+    h1.app-title { font-size: 24px; margin: 0 0 16px; text-align: center; color: var(--text); }
+    h2 { font-size: 20px; margin: 0 0 12px; }
+    h3 { font-size: 16px; margin: 0 0 10px; }
 
-        #gameArea { display: none; text-align: center; max-width: 900px; margin: auto; }
-        
-        #playerTurnList { display: flex; justify-content: center; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; background: #fff; padding: 15px; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); border: 1px solid #ecf0f1; }
-        .turn-badge { padding: 6px 16px; border-radius: 20px; font-weight: bold; font-size: 14px; transition: all 0.3s; }
-        .turn-badge.active { background-color: #e74c3c; color: white; transform: scale(1.05); box-shadow: 0 4px 8px rgba(231,76,60,0.3); border: 2px solid #c0392b; }
-        .turn-badge.waiting { background-color: #f8f9f9; border: 2px solid #bdc3c7; color: #34495e; }
-        .turn-badge.finished { background-color: #ecf0f1; color: #7f8c8d; border: 2px solid #bdc3c7; }
+    .rules-box { background: #f4f8fb; border-left: 4px solid var(--primary-l); padding: 12px 14px; margin-bottom: 20px; font-size: 13px; line-height: 1.7; border-radius: 0 6px 6px 0; }
+    .rules-box summary { font-weight: bold; color: var(--primary); cursor: pointer; font-size: 14px; }
+    .rules-box p { margin: 8px 0 0; }
 
-        #turnIndicator { font-size: 20px; font-weight: bold; margin-bottom: 15px; padding: 15px; border-radius: 6px; background: white; box-shadow: 0 2px 6px rgba(0,0,0,0.05); border: 1px solid #ecf0f1; color: #2c3e50; }
-        .timer { font-size: 24px; color: #e74c3c; font-weight: bold; margin: 10px 0; }
-        
-        #hand, #oppHandDiv, #correctPairsDiv { display: flex; justify-content: center; flex-wrap: wrap; gap: 15px; margin-top: 20px; }
-        
-        .card { width: 140px; height: 95px; background-color: white; border: 1px solid #bdc3c7; border-radius: 6px; display: flex; justify-content: center; align-items: center; font-size: 18px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); cursor: pointer; transition: all 0.2s; padding: 5px; overflow: hidden; user-select: none; color: #2c3e50; }
-        .card:hover { transform: translateY(-3px); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
-        .card.selected { border: 3px solid #2ecc71; transform: translateY(-8px); box-shadow: 0 6px 12px rgba(46, 204, 113, 0.2); background-color: #f0fbf4; }
-        
-        .drawn-card { border: 2px solid #3498db; box-shadow: 0 0 8px rgba(52, 152, 219, 0.4); background-color: #ebf5fb; }
-        .card-wrapper { display: flex; flex-direction: column; align-items: center; cursor: grab; }
-        .card-wrapper:active { cursor: grabbing; }
-        .drawn-label { font-size: 11px; font-weight: bold; color: #3498db; margin-top: 6px; letter-spacing: 0.5px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-weight: bold; margin-bottom: 6px; color: var(--muted); font-size: 14px; }
+    select, input[type="text"] { width: 100%; padding: 12px; font-size: 16px; border: 1px solid #c8ced6; border-radius: 8px; outline: none; background: #fff; }
+    select:focus, input[type="text"]:focus { border-color: var(--primary-l); box-shadow: 0 0 0 3px rgba(52,152,219,.15); }
 
-        /* ドラッグ中のデザイン */
-        .sortable-ghost { opacity: 0.4; }
-        .sortable-drag { cursor: grabbing !important; }
+    button { padding: 12px 16px; font-size: 16px; font-weight: bold; color: #fff; border: none; border-radius: 8px; cursor: pointer; transition: background-color .15s, transform .1s, opacity .15s; font-family: inherit; }
+    button:active:not(:disabled) { transform: scale(0.97); }
+    button:disabled { background-color: #c3c9d0 !important; cursor: not-allowed; }
+    .btn-block { width: 100%; }
+    .btn-blue { background: var(--primary-l); } .btn-blue:hover:not(:disabled) { background: var(--primary); }
+    .btn-green { background: var(--green-l); } .btn-green:hover:not(:disabled) { background: var(--green); }
+    .btn-orange { background: #f39c12; } .btn-orange:hover:not(:disabled) { background: var(--orange); }
+    .btn-purple { background: #9b59b6; } .btn-purple:hover:not(:disabled) { background: var(--purple); }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1px solid #c8ced6; font-size: 14px; padding: 8px 12px; }
+    .btn-ghost:hover:not(:disabled) { background: #f4f6f8; }
 
-        .card-back { width: 95px; height: 140px; background: repeating-linear-gradient(135deg, #34495e, #34495e 10px, #2c3e50 10px, #2c3e50 20px); border: none; cursor: pointer; }
-        .card-back:hover { transform: translateY(-8px); box-shadow: 0 8px 15px rgba(0,0,0,0.2); }
+    /* 待機室 */
+    .player-list { list-style: none; padding: 0; margin: 16px 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .player-list li { padding: 12px 14px; border-bottom: 1px solid var(--border); font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+    .player-list li:last-child { border-bottom: none; }
+    .player-list li.me { color: var(--primary); background: #f4f9fd; }
+    .status-msg { font-weight: bold; margin: 0 0 8px; }
+    .status-ok { color: var(--green); } .status-warn { color: #d68910; }
+    .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
-        .score-board { font-size: 18px; font-weight: bold; color: #c0392b; background: white; display: inline-block; padding: 10px 20px; border-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 20px; border: 1px solid #ecf0f1; }
-        
-        #notificationArea { display: none; background: #fffde7; padding: 20px; border-radius: 6px; margin-bottom: 20px; border: 1px solid #fbc02d; font-weight: bold; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
-        #notifMessage { color: #f39c12; font-size: 16px; margin-bottom: 15px; }
-        
-        .section-box { padding: 20px; border-radius: 8px; margin-bottom: 25px; border: 1px solid #ecf0f1; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
-        .draw-box { background: #fdf2e9; border-color: #fad7a1; }
-        .action-box { background: #f0fbf4; border-color: #a3e4d7; }
+    /* ゲーム画面 */
+    .game-wrap { max-width: 960px; margin: 0 auto; padding-bottom: 130px; }
+    .game-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+    .game-header .who { font-size: 14px; color: var(--muted); }
+    .game-header .who b { color: var(--text); font-size: 16px; }
+    .score-pill { background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: 6px 16px; font-weight: bold; color: var(--red-d); box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+    .score-pill b { font-size: 20px; }
 
-        #finishedArea { display: none; background: #fdfefe; padding: 30px; border-radius: 8px; border: 2px solid #f39c12; margin-top: 30px; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
-        
-        .rank-item { font-size: 18px; font-weight: bold; margin: 10px 0; padding: 20px; background: white; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.02); border: 1px solid #eaeded; text-align: left;}
-        .rank-1 { border-left: 5px solid #e74c3c; background-color: #fdfefe; }
-        .score-detail { font-size: 13px; color: #7f8c8d; font-weight: normal; margin-top: 8px; display: block; }
-        .pair-container { border: 1px solid #bdc3c7; padding: 15px; border-radius: 6px; display: flex; flex-wrap:wrap; gap: 10px; background: #fdfefe; justify-content:center; box-shadow: 0 2px 4px rgba(0,0,0,0.02);}
-        .small-card { width: 110px; height: 75px; font-size:14px; cursor: default; pointer-events: none;}
-    </style>
+    .turn-order { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; background: #fff; padding: 12px; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 12px; }
+    .turn-arrow { color: #b0b8c1; font-weight: bold; }
+    .badge { padding: 6px 12px; border-radius: 999px; font-weight: bold; font-size: 13px; border: 2px solid #c8ced6; background: #f8f9fa; white-space: nowrap; transition: all .25s; }
+    .badge .cnt { font-weight: normal; opacity: .85; }
+    .badge.active { background: var(--red); border-color: var(--red-d); color: #fff; transform: scale(1.06); box-shadow: 0 3px 8px rgba(231,76,60,.3); }
+    .badge.target { border-color: #f39c12; border-style: dashed; }
+    .badge.finished { background: #ecf0f1; color: #95a5a6; border-color: #dfe4e8; }
+    .badge.me { outline: 2px solid var(--primary-l); outline-offset: 2px; }
+    .badge.ready::after { content: " ✓"; color: var(--green); }
+    .badge.active.ready::after { color: #fff; }
+
+    .status-panel { background: #fff; border-radius: 10px; border: 2px solid var(--border); padding: 14px 16px; margin-bottom: 14px; text-align: center; }
+    .status-panel.mine { border-color: var(--red); background: #fff8f7; }
+    .status-panel.prep { border-color: var(--primary-l); background: #f5faff; }
+    #statusText { font-size: 18px; font-weight: bold; }
+    #statusSub { font-size: 13px; color: var(--muted); margin-top: 4px; min-height: 1em; }
+    #statusSub.alert { color: var(--orange); font-weight: bold; }
+    .timer-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+    .timer-bar { flex: 1; height: 10px; background: #e8ecf0; border-radius: 999px; overflow: hidden; }
+    #timerFill { height: 100%; width: 100%; background: var(--primary-l); transition: width .25s linear, background-color .3s; }
+    #timerFill.low { background: var(--red); }
+    #timerText { font-weight: bold; font-variant-numeric: tabular-nums; min-width: 3.5em; text-align: right; }
+    #timerText.low { color: var(--red); }
+
+    .section { background: #fff; border-radius: 10px; border: 1px solid var(--border); padding: 16px; margin-bottom: 14px; }
+    .draw-box { background: #fef5ec; border-color: #f8d4a8; text-align: center; }
+    .draw-box h3 { color: #c0620c; }
+    .section-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .hint { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+
+    .card-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; min-height: 60px; }
+    .card-wrapper { display: flex; flex-direction: column; align-items: center; }
+    .card {
+        width: var(--card-w); height: var(--card-h); background: #fff; border: 1px solid #c8ced6; border-radius: 8px;
+        display: flex; justify-content: center; align-items: center; font-size: clamp(14px, 3.8vw, 18px);
+        box-shadow: 0 2px 4px rgba(0,0,0,.06); cursor: pointer; transition: transform .15s, box-shadow .15s, border-color .15s;
+        padding: 4px; overflow: hidden; user-select: none; -webkit-user-select: none; color: var(--text); touch-action: manipulation;
+    }
+    .card .katex { max-width: 100%; }
+    @media (hover: hover) { .card:hover { transform: translateY(-3px); box-shadow: 0 4px 10px rgba(0,0,0,.12); } }
+    .card.selected { border: 3px solid var(--green-l); transform: translateY(-8px); box-shadow: 0 6px 14px rgba(46,204,113,.3); background: #f0fbf4; }
+    .card.drawn { border: 2px solid var(--primary-l); background: #ebf5fb; }
+    .drawn-label { font-size: 11px; font-weight: bold; color: var(--primary-l); margin-top: 4px; }
+    .sortable-ghost { opacity: .35; }
+    .sortable-chosen .card { box-shadow: 0 8px 18px rgba(0,0,0,.2); }
+
+    .card-back {
+        width: calc(var(--card-w) * 0.62); height: calc(var(--card-w) * 0.9);
+        background: repeating-linear-gradient(135deg, #34495e, #34495e 10px, #2c3e50 10px, #2c3e50 20px);
+        border: 2px solid #fff; outline: 1px solid #2c3e50;
+    }
+    .card-back:hover { transform: translateY(-8px); }
+    .card-back.disabled { opacity: .5; pointer-events: none; }
+
+    .finished-box { background: #fffaf0; border: 2px solid #f39c12; border-radius: 12px; padding: 28px; text-align: center; margin-bottom: 14px; }
+    .finished-box h2 { color: #d35400; font-size: 26px; }
+
+    /* 下部固定アクションバー */
+    .action-bar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.97); border-top: 1px solid var(--border); box-shadow: 0 -4px 12px rgba(0,0,0,.06); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); z-index: 50; }
+    .action-inner { max-width: 960px; margin: 0 auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    #actionInfo { flex: 1 1 100%; font-size: 13px; color: var(--muted); font-weight: bold; text-align: center; }
+    .action-inner button { flex: 1 1 0; min-width: 0; max-width: 320px; padding: 12px 8px; }
+    @media (min-width: 700px) { #actionInfo { flex: 1 1 auto; text-align: left; } .action-inner button { flex: 0 1 220px; } }
+
+    /* 結果画面 */
+    .result-wrap { max-width: 720px; margin: 16px auto; }
+    .result-title { text-align: center; border-bottom: 3px solid var(--primary); padding-bottom: 12px; margin: 0 0 20px; font-size: 24px; }
+    .rank-item { background: #fff; border-radius: 10px; border: 1px solid var(--border); padding: 14px 16px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .rank-item.me { border: 2px solid var(--primary-l); background: #f5faff; }
+    .rank-item .rk { font-size: 20px; font-weight: bold; min-width: 3.2em; }
+    .rank-item .nm { flex: 1; font-weight: bold; font-size: 17px; }
+    .rank-item .detail { display: block; font-size: 12px; color: var(--muted); font-weight: normal; margin-top: 4px; }
+    .rank-item .pt { font-size: 22px; font-weight: bold; color: var(--red-d); white-space: nowrap; }
+    .rank-1 { border-left: 6px solid #f1c40f; }
+    .pairs-grid { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+    .pair-container { border: 1px solid #c8ced6; padding: 10px; border-radius: 8px; display: flex; flex-wrap: wrap; gap: 8px; background: #fff; justify-content: center; align-items: center; }
+    .pair-container.joker { border-color: var(--red); }
+    .small-card { width: 110px; height: 72px; font-size: 14px; cursor: default; pointer-events: none; }
+    .eq { color: var(--muted); font-weight: bold; }
+
+    /* トースト */
+    #toastArea { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 1000; display: flex; flex-direction: column; gap: 8px; align-items: center; width: min(92vw, 420px); pointer-events: none; }
+    .toast { background: #2c3e50; color: #fff; padding: 12px 16px; border-radius: 10px; font-weight: bold; font-size: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.25); width: 100%; text-align: center; animation: toastIn .25s ease-out; pointer-events: auto; }
+    .toast.success { background: var(--green); } .toast.error { background: var(--red); } .toast.warn { background: #d68910; }
+    .toast .card { margin: 10px auto 0; cursor: default; color: var(--text); }
+    .toast.out { opacity: 0; transform: translateY(-8px); transition: all .3s; }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+    @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+    .shake { animation: shake .3s; }
+</style>
 </head>
 <body>
-    <div class="container" id="mainContainer">
-        <div id="loginArea">
-            <h2>同値ババ抜き</h2>
-            
-            <div class="rules-box">
-                <h3>ルール説明</h3>
-                <p><strong>同値ババ抜きとは：</strong><br>
-                見た目が違うけれど値が同じ（同値）数式のカードを2枚選んでペアにして捨てるゲームです。</p>
-                <p><strong>ポイントの仕組み：</strong><br>
-                手札が0枚になった「上がり順」に応じて高いポイントを獲得できます。ただし、間違ったペアを捨てようとすると -1pt のペナルティになり、最終的な順位は「総合ポイント」で決まります！</p>
-                <p>※カードはドラッグ（スマホの場合は少し長押ししてから移動）で自由に並び替えができます。</p>
-            </div>
+    <div id="toastArea" aria-live="polite"></div>
 
-            <div class="input-group">
-                <label>グループ（班）</label>
-                <select id="groupSelect">
-                    <option value="group_1">1班</option><option value="group_2">2班</option><option value="group_3">3班</option>
-                    <option value="group_4">4班</option><option value="group_5">5班</option><option value="group_6">6班</option>
-                    <option value="group_7">7班</option><option value="group_8">8班</option><option value="group_9">9班</option>
-                    <option value="group_10">10班</option>
-                </select>
+    <!-- ログイン画面 -->
+    <div id="loginScreen" class="screen active">
+        <div class="panel narrow accent-top">
+            <h1 class="app-title">同値ババ抜き</h1>
+            <details class="rules-box" open>
+                <summary>ルール説明</summary>
+                <p><strong>同値ババ抜きとは：</strong>見た目が違うけれど値が同じ（同値）数式のカードを2枚選んでペアにして捨てるゲームです。</p>
+                <p><strong>流れ：</strong>①準備タイムで手札のペアを捨てる → ②自分の番になったら前の人からカードを1枚引く → ③ペアがあれば捨てて「ターン終了」。</p>
+                <p><strong>ポイント：</strong>手札が0枚になった「上がり順」が早いほど高得点。ただし間違ったペアを捨てようとすると <b>-1pt</b>。最終順位は「総合ポイント」で決まります！</p>
+                <p>※カードはドラッグ（スマホは少し長押ししてから移動）で並び替えできます。</p>
+            </details>
+            <div id="loginForm">
+                <div class="field">
+                    <label for="groupSelect">グループ（班）</label>
+                    <select id="groupSelect"></select>
+                </div>
+                <div class="field">
+                    <label for="playerName">あなたの名前</label>
+                    <input type="text" id="playerName" maxlength="12" autocomplete="nickname" placeholder="例：たろう">
+                </div>
+                <button class="btn-blue btn-block" id="joinBtn">入室する</button>
             </div>
-            <div class="input-group"><label>あなたの名前</label><input type="text" id="playerName"></div>
-            <button class="btn-blue" id="joinBtn">入室する</button>
+            <p id="reconnectMsg" class="status-msg hidden" style="text-align:center;"><span class="spinner"></span>前回のゲームに再接続しています...</p>
         </div>
-        <div id="waitingArea">
-            <h2 id="roomTitle">待機室</h2><p class="status-msg" id="statusMsg">他のメンバーを待っています...</p>
-            <ul class="player-list" id="playerList"></ul>
+    </div>
+
+    <!-- 待機室 -->
+    <div id="waitingScreen" class="screen">
+        <div class="panel narrow accent-top" style="text-align:center;">
+            <h2 id="waitTitle">待機室</h2>
+            <p class="status-msg" id="waitMsg"></p>
+            <ul class="player-list" id="waitList"></ul>
+            <button class="btn-ghost" id="leaveBtn">退室する</button>
         </div>
     </div>
 
     <!-- ゲーム画面 -->
-    <div id="gameArea">
-        <div id="playerTurnList"></div>
+    <div id="gameScreen" class="screen">
+        <div class="game-wrap">
+            <header class="game-header">
+                <div class="who"><span id="gRoomName"></span>　<b id="gMyName"></b></div>
+                <div class="score-pill">総合 <b id="myScore">0</b> pt</div>
+            </header>
 
-        <div id="turnIndicator">状態表示</div>
-        <div class="score-board">総合ポイント: <span id="myScore">0</span> pt</div>
+            <div id="turnOrder" class="turn-order"></div>
 
-        <div id="notificationArea">
-            <div id="notifMessage"></div>
-            <div style="display:flex; justify-content:center;">
-                <div id="notifCard" class="card" style="width: 140px; height: 95px; cursor: default;"></div>
+            <div id="statusPanel" class="status-panel">
+                <div id="statusText"></div>
+                <div id="statusSub"></div>
+                <div class="timer-row" id="timerRow">
+                    <div class="timer-bar"><div id="timerFill"></div></div>
+                    <span id="timerText">--</span>
+                </div>
             </div>
+
+            <section id="drawArea" class="section draw-box hidden">
+                <h3><span id="targetName">相手</span> さんからカードを1枚引いてください</h3>
+                <div id="oppHand" class="card-row"></div>
+            </section>
+
+            <section id="finishedArea" class="finished-box hidden">
+                <h2>上がりました！</h2>
+                <p id="finishedMsg" style="font-weight:bold; font-size:18px;"></p>
+                <p style="color:var(--muted); margin-bottom:0;">他のプレイヤーが終わるのを観戦しましょう。</p>
+            </section>
+
+            <section id="handSection" class="section">
+                <div class="section-head">
+                    <h3>自分の手札 <span id="handCount" style="color:var(--muted); font-weight:normal;"></span></h3>
+                    <button class="btn-ghost" id="clearSelBtn">選択解除</button>
+                </div>
+                <p class="hint">同じ値になるカードを2枚タップして「捨てる」。ドラッグで並び替えできます。</p>
+                <div id="hand" class="card-row"></div>
+            </section>
         </div>
 
-        <div id="playArea">
-            <div id="drawArea" class="section-box draw-box" style="display:none;">
-                <h3 style="margin-top: 0; color: #d35400;">[ <span id="targetPlayerName">相手</span> ] からカードを引いてください</h3>
-                <div id="oppHandDiv"></div>
+        <div id="actionBar" class="action-bar">
+            <div class="action-inner">
+                <span id="actionInfo"></span>
+                <button id="discardBtn" class="btn-orange" disabled>選んだ2枚を捨てる</button>
+                <button id="endTurnBtn" class="btn-purple hidden">ターン終了</button>
+                <button id="readyBtn" class="btn-green hidden">準備完了</button>
             </div>
-
-            <div id="actionArea" class="section-box action-box" style="display:none;">
-                <div class="timer" id="timerArea">残り時間: <span id="timeLeft">--</span>秒</div>
-                <p id="actionInst" style="color: #27ae60; font-weight: bold; margin-bottom: 20px;">ペアがあれば選択して捨ててください。</p>
-                <button id="discardBtn" class="btn-orange" style="max-width: 300px;" disabled>選択した2枚を捨てる</button>
-                <button id="endTurnBtn" class="btn-purple" style="max-width: 300px; display:none;">ターンを終了する</button>
-                <button id="readyBtn" class="btn-green" style="max-width: 300px; display:none;">準備完了（全員押したら開始）</button>
-            </div>
-
-            <h3 style="color: #2c3e50; border-bottom: 1px solid #ecf0f1; padding-bottom:10px; margin-top:30px;">自分の手札</h3>
-            <div id="hand"></div>
-        </div>
-        <div id="finishedArea">
-            <h2 style="color: #d35400; font-size: 28px; margin-top: 0;">上がりました！</h2>
-            <p style="color: #7f8c8d;">他のプレイヤーが終わるのを観戦しましょう。</p>
         </div>
     </div>
 
     <!-- リザルト画面 -->
-    <div id="resultArea" style="display:none; max-width: 700px; margin: 30px auto; text-align: center;">
-        <h1 style="color: #2c3e50; border-bottom: 3px solid #2980b9; padding-bottom:15px;">ゲーム終了・結果発表</h1>
-        <div id="finalRanking" style="margin-top: 30px;"></div>
-        <h3 style="margin-top: 50px; color:#34495e; border-bottom: 1px solid #bdc3c7; padding-bottom:10px;">正解のペア（グループ）一覧</h3>
-        <div id="correctPairsDiv"></div>
+    <div id="resultScreen" class="screen">
+        <div class="result-wrap">
+            <h1 class="result-title">ゲーム終了・結果発表</h1>
+            <div id="finalRanking"></div>
+            <p style="text-align:center; color:var(--muted); font-size:13px;">先生が次のゲームを始めるまでお待ちください。</p>
+            <h3 style="margin-top:36px; border-bottom:1px solid #c8ced6; padding-bottom:8px;">正解のペア（グループ）一覧</h3>
+            <div id="correctPairs" class="pairs-grid"></div>
+        </div>
     </div>
 
-    <script>
-        const firebaseConfig = {
-            apiKey: "AIzaSyAtLdYkgUfwwX5y6bYxKR8frmCj5YJXreI",
-            authDomain: "math-baba-c14a4.firebaseapp.com",
-            projectId: "math-baba-c14a4",
-            storageBucket: "math-baba-c14a4.firebasestorage.app",
-            messagingSenderId: "1010715255600",
-            appId: "1:1010715255600:web:b7d172fe94af0fc6d59ef5",
-            measurementId: "G-HP0RRN7SB7"
-        };
-        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-        const db = firebase.firestore();
+<script>
+(function () {
+    'use strict';
 
-        let myPlayerId = ""; let currentRoomId = ""; let roomData = null; let allPlayersData = []; let myData = null;         
-        let myHandData = []; let selectedCards = []; let timerInterval = null; let lastNotifiedTime = 0;  
-        let lastStatus = ""; let lastPhase = ""; let lastTurn = "";
-        let sortableHand = null; // ★ 並び替えライブラリ用の変数
+    const firebaseConfig = {
+        apiKey: "AIzaSyAtLdYkgUfwwX5y6bYxKR8frmCj5YJXreI",
+        authDomain: "math-baba-c14a4.firebaseapp.com",
+        projectId: "math-baba-c14a4",
+        storageBucket: "math-baba-c14a4.firebasestorage.app",
+        messagingSenderId: "1010715255600",
+        appId: "1:1010715255600:web:b7d172fe94af0fc6d59ef5",
+        measurementId: "G-HP0RRN7SB7"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const FV = firebase.firestore.FieldValue;
 
-        document.getElementById('joinBtn').addEventListener('click', async () => {
-            const name = document.getElementById('playerName').value.trim();
-            const roomId = document.getElementById('groupSelect').value;
-            if (!name) return alert("名前を入力してください。");
-            document.getElementById('joinBtn').textContent = "入室中..."; document.getElementById('joinBtn').disabled = true;
+    const ROOM_COUNT = 10;
+    const SESSION_KEY = 'babamath_session_v2';
+    const WATCHDOG_GRACE = 12; // 手番の人が応答しない時、他の人がスキップするまでの猶予（秒）
+
+    const $ = (id) => document.getElementById(id);
+
+    // ---------- 状態 ----------
+    const S = {
+        joined: false, playerId: null, roomId: null,
+        room: null, players: {}, playerList: [], me: null,
+        order: [], orderGame: null, selected: [],
+        busy: false, dragging: false, handSig: '', oppSig: '',
+        phaseKey: '', phaseSeenAt: Date.now(), autoFired: '',
+        finishing: new Set(), lastNotified: null, unsub: [], lastTurnMine: false
+    };
+
+    // ---------- ユーティリティ ----------
+    const roomRef = () => db.collection('rooms').doc(S.roomId);
+    const playerRef = (id) => roomRef().collection('players').doc(id);
+    const roomLabel = (id) => (id || '').replace('group_', '') + '班';
+    const stripJust = (c) => { const { isJustDrawn, ...rest } = c; return rest; };
+    const alive = (p) => !!p && !p.isFinished && Array.isArray(p.hand) && p.hand.length > 0;
+
+    function renderMath(el, tex) {
+        try { katex.render(String(tex ?? ''), el, { throwOnError: false }); }
+        catch (e) { el.textContent = tex; }
+    }
+    function show(id) {
+        ['loginScreen', 'waitingScreen', 'gameScreen', 'resultScreen'].forEach(s => $(s).classList.toggle('active', s === id));
+    }
+    function toast(msg, type = 'info', ms = 3000, tex = null) {
+        const t = document.createElement('div');
+        t.className = 'toast ' + type;
+        const m = document.createElement('div'); m.textContent = msg; t.appendChild(m);
+        if (tex != null) { const c = document.createElement('div'); c.className = 'card'; renderMath(c, tex); t.appendChild(c); }
+        $('toastArea').appendChild(t);
+        const remove = () => { t.classList.add('out'); setTimeout(() => t.remove(), 300); };
+        t.addEventListener('click', remove);
+        setTimeout(remove, ms);
+    }
+    function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { } }
+
+    // ---------- セッション保存（再読み込み対策） ----------
+    function saveSession(name) { try { localStorage.setItem(SESSION_KEY, JSON.stringify({ roomId: S.roomId, playerId: S.playerId, name })); } catch (e) { } }
+    function loadSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY)); } catch (e) { return null; } }
+    function clearSession() { try { localStorage.removeItem(SESSION_KEY); } catch (e) { } }
+
+    // 手札の並び順は各自の端末だけに保存（DBへ書き込むと、引かれたカードが復活するなどの競合が起きるため）
+    const orderKey = () => 'babamath_order_' + S.playerId;
+    function loadOrder() {
+        try { const o = JSON.parse(localStorage.getItem(orderKey())); if (o) { S.order = o.ids || []; S.orderGame = o.game; } } catch (e) { }
+    }
+    function saveOrder() { try { localStorage.setItem(orderKey(), JSON.stringify({ game: S.orderGame, ids: S.order })); } catch (e) { } }
+
+    function seenAtFor(key) {
+        // 準備フェーズの開始を各端末の時計で記録（先生PCとの時計のズレの影響を受けない）
+        const sk = 'babamath_seen_' + S.roomId + '_' + key;
+        try {
+            const v = sessionStorage.getItem(sk);
+            if (v) return parseInt(v, 10);
+            sessionStorage.setItem(sk, String(Date.now()));
+        } catch (e) { }
+        return Date.now();
+    }
+
+    // ---------- 初期化 ----------
+    for (let i = 1; i <= ROOM_COUNT; i++) {
+        const o = document.createElement('option'); o.value = 'group_' + i; o.textContent = i + '班'; $('groupSelect').appendChild(o);
+    }
+
+    (async function init() {
+        const sess = loadSession();
+        if (sess) {
+            if (sess.name) $('playerName').value = sess.name;
+            if (sess.roomId) $('groupSelect').value = sess.roomId;
+        }
+        if (sess && sess.playerId && sess.roomId) {
+            $('loginForm').classList.add('hidden'); $('reconnectMsg').classList.remove('hidden');
             try {
-                myPlayerId = "player_" + Math.random().toString(36).substr(2, 9);
-                currentRoomId = roomId;
-                await db.collection("rooms").doc(currentRoomId).collection("players").doc(myPlayerId).set({
-                    name: name, score: 0, rankScore: 0, penaltyScore: 0, isReady: false, isFinished: false, rank: 0, joinedAt: firebase.firestore.FieldValue.serverTimestamp()
-                });
-                document.getElementById('loginArea').style.display = "none"; document.getElementById('waitingArea').style.display = "block";
-                document.getElementById('roomTitle').textContent = document.getElementById('groupSelect').options[document.getElementById('groupSelect').selectedIndex].text + " 待機室";
-                listenToGame(); listenToMyPersonalData();
-                initSortable(); // ★ ドラッグの準備
-            } catch (error) { alert("エラー: " + error.message); document.getElementById('joinBtn').textContent = "入室する"; document.getElementById('joinBtn').disabled = false; }
-        });
-
-        // ★ 並び替え機能の初期化
-        function initSortable() {
-            if (!sortableHand) {
-                sortableHand = new Sortable(document.getElementById('hand'), {
-                    animation: 150,
-                    delay: 150, // スマホのスクロールと誤動作しないように長押し(0.15秒)でドラッグ開始
-                    delayOnTouchOnly: true,
-                    onEnd: async function () {
-                        // 並び替えが終わったら、新しい順序を手札データに反映する
-                        const newHand = [];
-                        const wrappers = document.getElementById('hand').querySelectorAll('.card-wrapper');
-                        wrappers.forEach(w => {
-                            const id = parseInt(w.dataset.cardId);
-                            const card = myHandData.find(c => c.id === id);
-                            if (card) newHand.push(card);
-                        });
-                        myHandData = newHand;
-                        // データベースにも並び替え後の状態を保存する
-                        await db.collection("rooms").doc(currentRoomId).collection("players").doc(myPlayerId).update({ hand: myHandData });
-                    }
-                });
-            }
-        }
-
-        function listenToGame() {
-            db.collection("rooms").doc(currentRoomId).onSnapshot((doc) => {
-                if (doc.exists) {
-                    const newRoomData = doc.data();
-                    
-                    if (lastStatus !== newRoomData.status || lastPhase !== newRoomData.phase || lastTurn !== newRoomData.turn) {
-                        window.hasStartedPlayingLock = false;
-                        stopTimer(); 
-                        lastStatus = newRoomData.status;
-                        lastPhase = newRoomData.phase;
-                        lastTurn = newRoomData.turn;
-                    }
-                    roomData = newRoomData;
-
-                    if (roomData.status === 'preparing' || roomData.status === 'playing') {
-                        document.getElementById('mainContainer').style.display = "none"; document.getElementById('gameArea').style.display = "block"; document.getElementById('resultArea').style.display = "none";
-                    } else if (roomData.status === 'waiting') {
-                        document.getElementById('mainContainer').style.display = "block"; document.getElementById('gameArea').style.display = "none"; document.getElementById('resultArea').style.display = "none";
-                        document.getElementById('notificationArea').style.display = 'none';
-                    } else if (roomData.status === 'finished') {
-                        document.getElementById('mainContainer').style.display = "none"; document.getElementById('gameArea').style.display = "none"; document.getElementById('resultArea').style.display = "block";
-                        showFinalResults();
-                    }
-                    updateGameScreen(); 
+                const [rd, pd] = await Promise.all([
+                    db.collection('rooms').doc(sess.roomId).get(),
+                    db.collection('rooms').doc(sess.roomId).collection('players').doc(sess.playerId).get()
+                ]);
+                const room = rd.exists ? rd.data() : null;
+                // ゲーム中の再読み込みなら、同じプレイヤーとして復帰する
+                if (pd.exists && room && room.status !== 'waiting') {
+                    S.roomId = sess.roomId; S.playerId = sess.playerId;
+                    enterRoom();
+                    toast('前回のゲームに再接続しました', 'success');
+                    return;
                 }
-            });
-
-            db.collection("rooms").doc(currentRoomId).collection("players").orderBy("joinedAt", "asc").onSnapshot((snapshot) => {
-                allPlayersData = []; snapshot.forEach((doc) => { allPlayersData.push({ id: doc.id, ...doc.data() }); });
-                myData = allPlayersData.find(p => p.id === myPlayerId); 
-                
-                const pList = document.getElementById('playerList'); pList.innerHTML = "";
-                allPlayersData.forEach(p => {
-                    const li = document.createElement("li"); li.innerHTML = `<span>${p.id === myPlayerId ? p.name + " (あなた)" : p.name}</span> <span style="color:#7f8c8d;">${p.score}pt</span>`;
-                    if(p.id === myPlayerId) li.style.color = "#2980b9"; pList.appendChild(li);
-                });
-                document.getElementById('statusMsg').textContent = allPlayersData.length >= 2 ? "先生がゲームを開始するのを待っています..." : "他のメンバーを待っています...（最低2人）";
-                document.getElementById('statusMsg').style.color = allPlayersData.length >= 2 ? "#27ae60" : "#f39c12";
-                
-                if (!myData && document.getElementById('waitingArea').style.display === "block") { alert("退室しました。"); window.location.reload(); }
-                updateGameScreen(); 
-            });
+            } catch (e) { console.error(e); }
+            $('loginForm').classList.remove('hidden'); $('reconnectMsg').classList.add('hidden');
         }
+    })();
 
-        function listenToMyPersonalData() {
-            db.collection("rooms").doc(currentRoomId).collection("players").doc(myPlayerId).onSnapshot((doc) => {
-                if (doc.exists) {
-                    const data = doc.data();
-                    if (data.lastDrawnBy && data.lastDrawnBy.time !== lastNotifiedTime && !data.isFinished) {
-                        lastNotifiedTime = data.lastDrawnBy.time;
-                        const notifArea = document.getElementById('notificationArea'); notifArea.style.display = 'block';
-                        document.getElementById('notifMessage').innerHTML = `<b>${data.lastDrawnBy.name}</b> さんにカードを引かれました！`;
-                        const notifCard = document.getElementById('notifCard'); notifCard.innerHTML = "";
-                        katex.render(data.lastDrawnBy.card.math, notifCard, { throwOnError: false });
-                        setTimeout(() => { if (lastNotifiedTime === data.lastDrawnBy.time) notifArea.style.display = 'none'; }, 8000);
-                    }
-                    if (roomData && (roomData.status === 'playing' || roomData.status === 'preparing') && data.hand && data.hand.length === 0 && !data.isFinished) {
-                        handleWin();
-                    }
-                }
+    $('playerName').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) $('joinBtn').click(); });
+
+    $('joinBtn').addEventListener('click', async () => {
+        const name = $('playerName').value.trim();
+        if (!name) return toast('名前を入力してください。', 'error');
+        const btn = $('joinBtn'); btn.disabled = true; btn.textContent = '入室中...';
+        try {
+            S.roomId = $('groupSelect').value;
+            S.playerId = 'player_' + Math.random().toString(36).slice(2, 11);
+            await playerRef(S.playerId).set({
+                name, score: 0, rankScore: 0, penaltyScore: 0, isReady: false, isFinished: false, rank: 0, hand: [],
+                joinedAt: FV.serverTimestamp()
             });
+            saveSession(name);
+            enterRoom();
+        } catch (e) {
+            toast('入室エラー: ' + e.message, 'error', 5000);
+            btn.disabled = false; btn.textContent = '入室する';
         }
+    });
 
-        async function handleWin() {
-            const finishedCount = allPlayersData.filter(p => p.isFinished).length;
-            const myFinishOrder = finishedCount + 1; 
-            const totalN = roomData.playerIds.length;
-            let earnedPoints = (myFinishOrder < totalN) ? (totalN - myFinishOrder + 1) : 0; 
-            
-            await db.collection("rooms").doc(currentRoomId).collection("players").doc(myPlayerId).update({
-                isFinished: true, rank: myFinishOrder, score: firebase.firestore.FieldValue.increment(earnedPoints), rankScore: earnedPoints
-            });
+    $('leaveBtn').addEventListener('click', async () => {
+        if (!confirm('退室しますか？')) return;
+        S.joined = false;
+        try { await playerRef(S.playerId).delete(); } catch (e) { }
+        clearSession(); location.reload();
+    });
 
-            if (roomData.turn === myPlayerId && roomData.status === 'playing') endTurn();
+    function enterRoom() {
+        S.joined = true;
+        loadOrder();
+        $('waitTitle').textContent = roomLabel(S.roomId) + ' 待機室';
+        $('gRoomName').textContent = roomLabel(S.roomId);
+        initSortable();
 
-            if (myFinishOrder === totalN - 1) { 
-                const lastPlayer = allPlayersData.find(p => !p.isFinished && p.id !== myPlayerId);
-                if (lastPlayer) await db.collection("rooms").doc(currentRoomId).collection("players").doc(lastPlayer.id).update({ isFinished: true, rank: totalN });
-                await db.collection("rooms").doc(currentRoomId).update({ status: 'finished' });
-            }
-        }
+        S.unsub.push(roomRef().onSnapshot((doc) => {
+            S.room = doc.exists ? doc.data() : { status: 'waiting' };
+            onRoomChange();
+            render();
+            maybeFinishPlayers();
+        }, (err) => toast('通信エラー: ' + err.message, 'error', 5000)));
 
-        function updateGameScreen() {
-            if (!roomData || (roomData.status !== 'playing' && roomData.status !== 'preparing') || allPlayersData.length === 0 || !myData) return;
+        let first = true;
+        S.unsub.push(roomRef().collection('players').orderBy('joinedAt', 'asc').onSnapshot((snap) => {
+            S.players = {}; S.playerList = [];
+            snap.forEach(d => { const p = { id: d.id, ...d.data() }; S.players[d.id] = p; S.playerList.push(p); });
+            S.me = S.players[S.playerId] || null;
 
-            document.getElementById('myScore').textContent = myData.score || 0;
-            
-            const turnListDiv = document.getElementById('playerTurnList');
-            turnListDiv.innerHTML = '';
-            
-            roomData.playerIds.forEach(id => {
-                const p = allPlayersData.find(x => x.id === id);
-                if(!p) return;
-                
-                const badge = document.createElement('span');
-                badge.className = "turn-badge";
-                const handCount = p.hand ? p.hand.length : 0;
-
-                if (p.isFinished) {
-                    badge.classList.add("finished");
-                    badge.textContent = `${p.name} (${p.rank}着)`;
-                } else if (roomData.status === 'playing' && roomData.turn === p.id) {
-                    badge.classList.add("active");
-                    badge.innerHTML = `${p.name} (残り: ${handCount}枚)`;
-                } else {
-                    badge.classList.add("waiting");
-                    badge.textContent = `${p.name} (残り: ${handCount}枚)`;
+            if (!S.me) {
+                // 先生に退室させられた
+                if (S.joined) {
+                    S.joined = false;
+                    S.unsub.forEach(u => u()); clearSession();
+                    alert('先生により退室しました。');
+                    location.reload();
                 }
-                turnListDiv.appendChild(badge);
-            });
-
-            if (myData.isFinished) {
-                document.getElementById('playArea').style.display = "none"; document.getElementById('finishedArea').style.display = "block"; document.getElementById('notificationArea').style.display = 'none';
-            } else {
-                document.getElementById('playArea').style.display = "block"; document.getElementById('finishedArea').style.display = "none";
-                if (JSON.stringify(myHandData) !== JSON.stringify(myData.hand || [])) { myHandData = myData.hand || []; renderMyHand(); }
-            }
-
-            if (roomData.status === 'preparing') {
-                document.getElementById('turnIndicator').textContent = "準備フェーズ：最初の手札を整理しよう";
-                document.getElementById('turnIndicator').style.color = "#2980b9"; document.getElementById('turnIndicator').style.border = "2px solid #3498db";
-                document.getElementById('drawArea').style.display = "none"; document.getElementById('actionArea').style.display = "block";
-                
-                document.getElementById('endTurnBtn').style.display = "none"; document.getElementById('readyBtn').style.display = "inline-block";
-                document.getElementById('actionInst').textContent = "配られたカードにペアがあれば何回でも捨てられます。終わったら準備完了を押してください。";
-                
-                if(myData.isReady) {
-                    document.getElementById('readyBtn').disabled = true; document.getElementById('readyBtn').textContent = "他のプレイヤーを待っています...";
-                } else {
-                    document.getElementById('readyBtn').disabled = false; document.getElementById('readyBtn').textContent = "準備完了（全員押したら開始）";
-                }
-                startPreparingTimer(roomData.config.initialDiscardTime, roomData.preparedAt);
                 return;
             }
-
-            document.getElementById('readyBtn').style.display = "none"; document.getElementById('endTurnBtn').style.display = "inline-block";
-            const isMyTurn = (roomData.turn === myPlayerId && !myData.isFinished);
-            const turnPlayer = allPlayersData.find(p => p.id === roomData.turn);
-
-            if (isMyTurn) {
-                document.getElementById('turnIndicator').textContent = "あなたのターンです"; document.getElementById('turnIndicator').style.color = "#c0392b"; document.getElementById('turnIndicator').style.border = "2px solid #e74c3c";
-                if (roomData.phase === 'draw') {
-                    document.getElementById('drawArea').style.display = "block"; document.getElementById('actionArea').style.display = "none";
-                    const myIndex = roomData.playerIds.indexOf(myPlayerId);
-                    let targetId = null; let targetIndex = myIndex;
-                    for (let i = 1; i < roomData.playerIds.length; i++) {
-                        targetIndex = (targetIndex - 1 + roomData.playerIds.length) % roomData.playerIds.length;
-                        let pId = roomData.playerIds[targetIndex];
-                        if (allPlayersData.find(p => p.id === pId && !p.isFinished)) { targetId = pId; break; }
-                    }
-                    const targetPlayer = allPlayersData.find(p => p.id === targetId);
-                    if (targetPlayer) { document.getElementById('targetPlayerName').textContent = targetPlayer.name; renderOpponentHand(targetPlayer); }
-                } else if (roomData.phase === 'discard') {
-                    document.getElementById('drawArea').style.display = "none"; document.getElementById('actionArea').style.display = "block";
-                    document.getElementById('actionInst').textContent = "ペアがあれば選択して捨ててください。終わったらターン終了を押します。";
-                    startTurnTimer(roomData.config.turnDiscardTime);
+            // 自分のカードが引かれた通知
+            const ld = S.me.lastDrawnBy;
+            if (first) { S.lastNotified = ld ? ld.time : null; }
+            else if (ld && ld.time !== S.lastNotified) {
+                S.lastNotified = ld.time;
+                if (!S.me.isFinished || (S.me.hand || []).length === 0) {
+                    toast(ld.name + ' さんにカードを引かれました！', 'warn', 5000, ld.card && ld.card.math);
+                    vibrate(80);
                 }
+            }
+            first = false;
+            render();
+            maybeFinishPlayers();
+        }, (err) => toast('通信エラー: ' + err.message, 'error', 5000)));
+
+        setInterval(tick, 250);
+    }
+
+    // 待機中のみ、ページを閉じたら自動退室（ゲーム中は再接続できるよう残す）
+    window.addEventListener('pagehide', () => {
+        if (!S.joined || !S.playerId) return;
+        const inGame = S.room && Array.isArray(S.room.playerIds) && S.room.playerIds.includes(S.playerId) && S.room.status !== 'waiting';
+        if (!inGame) { try { playerRef(S.playerId).delete(); } catch (e) { } }
+    });
+
+    function onRoomChange() {
+        const r = S.room;
+        let key;
+        if (r.status === 'preparing') key = 'prep:' + r.preparedAt;
+        else if (r.status === 'playing') key = 'play:' + (r.turnSeq || 0) + ':' + r.turn + ':' + r.phase;
+        else key = r.status;
+        if (key !== S.phaseKey) {
+            S.phaseKey = key;
+            S.phaseSeenAt = r.status === 'preparing' ? seenAtFor(key) : Date.now();
+            S.autoFired = '';
+        }
+        // 新しいゲームが配られたら並び順をリセット
+        if (r.preparedAt && S.orderGame !== r.preparedAt) {
+            S.orderGame = r.preparedAt; S.order = []; S.selected = []; S.handSig = ''; saveOrder();
+        }
+        const mine = r.status === 'playing' && r.turn === S.playerId;
+        if (mine && !S.lastTurnMine) vibrate([60, 40, 60]);
+        S.lastTurnMine = mine;
+    }
+
+    // ---------- 描画 ----------
+    function inGame() {
+        const r = S.room;
+        return !!(S.me && r && Array.isArray(r.playerIds) && r.playerIds.includes(S.playerId));
+    }
+
+    function render() {
+        if (!S.joined || !S.room) return;
+        const st = S.room.status;
+        if ((st === 'preparing' || st === 'playing') && inGame()) { show('gameScreen'); renderGame(); }
+        else if (st === 'finished' && inGame()) { show('resultScreen'); renderResult(); }
+        else { show('waitingScreen'); renderWaiting(); }
+    }
+
+    function renderWaiting() {
+        const list = $('waitList'); list.innerHTML = '';
+        S.playerList.forEach(p => {
+            const li = document.createElement('li');
+            const n = document.createElement('span'); n.textContent = p.name + (p.id === S.playerId ? '（あなた）' : '');
+            li.appendChild(n);
+            if (p.id === S.playerId) li.classList.add('me');
+            list.appendChild(li);
+        });
+        const msg = $('waitMsg'); const st = S.room.status;
+        if ((st === 'preparing' || st === 'playing') && !inGame()) {
+            msg.innerHTML = '<span class="spinner"></span>この班はゲーム中です。次のゲームから参加できます。'; msg.className = 'status-msg status-warn';
+        } else if (S.playerList.length >= 2) {
+            msg.innerHTML = '<span class="spinner"></span>先生がゲームを開始するのを待っています...'; msg.className = 'status-msg status-ok';
+        } else {
+            msg.innerHTML = '<span class="spinner"></span>他のメンバーを待っています...（最低2人）'; msg.className = 'status-msg status-warn';
+        }
+    }
+
+    function drawTargetId() {
+        // 自分の手番で、カードを引く相手（前の順番の、カードを持っている人）
+        const r = S.room; const ids = r.playerIds || [];
+        return prevAlive(ids, S.players, r.turn);
+    }
+    function prevAlive(ids, ps, fromId) {
+        const n = ids.length, start = ids.indexOf(fromId);
+        for (let i = 1; i < n; i++) {
+            const id = ids[((start - i) % n + n) % n];
+            if (id !== fromId && alive(ps[id])) return id;
+        }
+        return null;
+    }
+    function nextAlive(ids, ps, fromId) {
+        const n = ids.length, start = ids.indexOf(fromId);
+        for (let i = 1; i <= n; i++) {
+            const id = ids[((start + i) % n + n) % n];
+            if (id !== fromId && alive(ps[id])) return id;
+        }
+        return null;
+    }
+
+    function canDiscardNow() {
+        const r = S.room, me = S.me;
+        if (!me || me.isFinished) return false;
+        if (r.status === 'preparing') return true;
+        return r.status === 'playing' && r.turn === S.playerId && r.phase === 'discard';
+    }
+
+    function renderGame() {
+        const r = S.room, me = S.me, ids = r.playerIds || [];
+        $('gMyName').textContent = me.name;
+        $('myScore').textContent = me.score || 0;
+
+        const isPrep = r.status === 'preparing';
+        const isMyTurn = r.status === 'playing' && r.turn === S.playerId && !me.isFinished;
+        const turnP = S.players[r.turn];
+        const targetId = r.status === 'playing' ? drawTargetId() : null;
+        const targetP = S.players[targetId];
+
+        // 手番の並び
+        const to = $('turnOrder'); to.innerHTML = '';
+        ids.forEach((id, i) => {
+            const p = S.players[id];
+            if (i > 0) { const a = document.createElement('span'); a.className = 'turn-arrow'; a.textContent = '→'; to.appendChild(a); }
+            const b = document.createElement('span'); b.className = 'badge';
+            if (!p) { b.classList.add('finished'); b.textContent = '（退室）'; to.appendChild(b); return; }
+            const cnt = document.createElement('span'); cnt.className = 'cnt';
+            if (p.isFinished) { b.classList.add('finished'); cnt.textContent = ` ${p.rank}着`; }
+            else {
+                cnt.textContent = ` ${(p.hand || []).length}枚`;
+                if (r.status === 'playing' && r.turn === id) b.classList.add('active');
+                if (r.status === 'playing' && targetId === id) b.classList.add('target');
+                if (isPrep && p.isReady) b.classList.add('ready');
+            }
+            if (id === S.playerId) b.classList.add('me');
+            b.prepend(document.createTextNode(p.name + (id === S.playerId ? '(あなた)' : '')));
+            b.appendChild(cnt);
+            to.appendChild(b);
+        });
+
+        // 状態表示
+        const sp = $('statusPanel'), stx = $('statusText'), sub = $('statusSub');
+        sp.className = 'status-panel'; sub.className = '';
+        if (isPrep) {
+            sp.classList.add('prep');
+            stx.textContent = '準備タイム：配られたカードのペアを捨てよう';
+            const act = ids.map(id => S.players[id]).filter(p => p && !p.isFinished);
+            sub.textContent = `準備完了 ${act.filter(p => p.isReady).length} / ${act.length} 人（全員そろうか時間切れで開始）`;
+        } else if (isMyTurn) {
+            sp.classList.add('mine');
+            if (r.phase === 'draw') { stx.textContent = 'あなたの番です！'; sub.textContent = targetP ? `${targetP.name} さんからカードを1枚引いてください` : ''; }
+            else { stx.textContent = 'あなたの番です！'; sub.textContent = 'ペアがあれば捨てて、終わったら「ターン終了」を押そう'; }
+        } else {
+            stx.textContent = `${turnP ? turnP.name : '?'} さんの番です`;
+            if (r.phase === 'draw' && targetId === S.playerId && !me.isFinished) {
+                sub.textContent = 'あなたのカードが引かれます！'; sub.className = 'alert';
+            } else if (r.phase === 'draw' && targetP) {
+                sub.textContent = `${targetP.name} さんからカードを引いています`;
             } else {
-                document.getElementById('turnIndicator').textContent = `${turnPlayer ? turnPlayer.name : ''} さんのターンです`;
-                document.getElementById('turnIndicator').style.color = "#7f8c8d"; document.getElementById('turnIndicator').style.border = "2px solid #eaeded";
-                document.getElementById('drawArea').style.display = "none"; document.getElementById('actionArea').style.display = "none"; 
+                sub.textContent = 'ペアを探しています...';
             }
         }
 
-        function startPreparingTimer(limitSeconds, startTimeMs) {
-            if (timerInterval) return;
-            timerInterval = setInterval(() => {
-                const elapsed = Math.floor((Date.now() - startTimeMs) / 1000);
-                const left = Math.max(0, limitSeconds - elapsed);
-                document.getElementById('timeLeft').textContent = left;
-                
-                if (myData && myData.id === roomData.playerIds[0]) {
-                    const allReady = allPlayersData.length > 0 && allPlayersData.every(p => p.isReady);
-                    if ((left <= 0 || allReady) && !window.hasStartedPlayingLock) {
-                        window.hasStartedPlayingLock = true; 
-                        db.collection("rooms").doc(currentRoomId).update({ status: 'playing', turn: roomData.playerIds[0], phase: 'draw' });
+        // 引く場所
+        const showDraw = isMyTurn && r.phase === 'draw' && !!targetP;
+        $('drawArea').classList.toggle('hidden', !showDraw);
+        if (showDraw) {
+            $('targetName').textContent = targetP.name;
+            const len = (targetP.hand || []).length;
+            const sig = targetId + ':' + len + ':' + (r.turnSeq || 0) + ':' + S.busy;
+            if (sig !== S.oppSig) {
+                S.oppSig = sig;
+                const opp = $('oppHand'); opp.innerHTML = '';
+                for (let i = 0; i < len; i++) {
+                    const c = document.createElement('div'); c.className = 'card card-back' + (S.busy ? ' disabled' : '');
+                    c.setAttribute('role', 'button'); c.setAttribute('aria-label', (i + 1) + '枚目を引く');
+                    c.addEventListener('click', () => drawCard(i));
+                    opp.appendChild(c);
+                }
+            }
+        } else { S.oppSig = ''; }
+
+        // 上がり表示
+        $('finishedArea').classList.toggle('hidden', !me.isFinished);
+        $('handSection').classList.toggle('hidden', !!me.isFinished);
+        $('actionBar').classList.toggle('hidden', !!me.isFinished);
+        if (me.isFinished) $('finishedMsg').textContent = `${me.rank}着　上がりポイント +${me.rankScore || 0} pt`;
+
+        renderHand();
+
+        // アクションバー
+        const discardOk = canDiscardNow();
+        $('readyBtn').classList.toggle('hidden', !isPrep);
+        $('endTurnBtn').classList.toggle('hidden', !(isMyTurn && r.phase === 'discard'));
+        $('discardBtn').classList.toggle('hidden', !discardOk);
+        if (isPrep) {
+            $('readyBtn').disabled = !!me.isReady || S.busy;
+            $('readyBtn').textContent = me.isReady ? '他の人を待っています...' : '準備完了';
+        }
+        $('discardBtn').disabled = !(discardOk && S.selected.length === 2) || S.busy;
+        $('endTurnBtn').disabled = S.busy;
+        const info = $('actionInfo');
+        if (discardOk) info.textContent = `${S.selected.length} / 2 枚選択中`;
+        else if (isMyTurn && r.phase === 'draw') info.textContent = '↑ 相手のカードを1枚タップして引こう';
+        else info.textContent = '自分の番まで待とう（カードを選んで準備しておけます）';
+
+        tick();
+    }
+
+    function orderedHand(hand) {
+        const byId = new Map(hand.map(c => [c.id, c])); const res = []; const seen = new Set();
+        S.order.forEach(id => { if (byId.has(id) && !seen.has(id)) { res.push(byId.get(id)); seen.add(id); } });
+        hand.forEach(c => { if (!seen.has(c.id)) { res.push(c); seen.add(c.id); } });
+        const newOrder = res.map(c => c.id);
+        if (newOrder.join(',') !== S.order.join(',')) { S.order = newOrder; saveOrder(); }
+        return res;
+    }
+
+    function renderHand() {
+        if (S.dragging) return; // ドラッグ中は描き直さない
+        const hand = orderedHand(S.me.hand || []);
+        // 手札から消えたカードの選択を外す
+        S.selected = S.selected.filter(id => hand.some(c => c.id === id));
+        $('handCount').textContent = `（${hand.length}枚）`;
+        const sig = hand.map(c => c.id + (c.isJustDrawn ? '*' : '')).join(',');
+        if (sig !== S.handSig) {
+            S.handSig = sig;
+            const hDiv = $('hand'); hDiv.innerHTML = '';
+            let drawnEl = null;
+            hand.forEach(card => {
+                const w = document.createElement('div'); w.className = 'card-wrapper'; w.dataset.cardId = card.id;
+                const c = document.createElement('div'); c.className = 'card'; renderMath(c, card.math);
+                w.appendChild(c);
+                if (card.isJustDrawn) {
+                    c.classList.add('drawn');
+                    const l = document.createElement('span'); l.className = 'drawn-label'; l.textContent = '今引いたカード'; w.appendChild(l);
+                    drawnEl = w;
+                }
+                c.addEventListener('click', () => toggleSelect(card.id));
+                hDiv.appendChild(w);
+            });
+            if (drawnEl && S.room.turn === S.playerId) drawnEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+        updateSelectionUI();
+    }
+
+    function updateSelectionUI() {
+        document.querySelectorAll('#hand .card-wrapper').forEach(w => {
+            w.querySelector('.card').classList.toggle('selected', S.selected.includes(parseInt(w.dataset.cardId, 10)));
+        });
+        const ok = canDiscardNow();
+        $('discardBtn').disabled = !(ok && S.selected.length === 2) || S.busy;
+        if (ok) $('actionInfo').textContent = `${S.selected.length} / 2 枚選択中`;
+    }
+
+    function toggleSelect(id) {
+        const i = S.selected.indexOf(id);
+        if (i >= 0) S.selected.splice(i, 1);
+        else { if (S.selected.length >= 2) S.selected.shift(); S.selected.push(id); }
+        updateSelectionUI();
+    }
+    $('clearSelBtn').addEventListener('click', () => { S.selected = []; updateSelectionUI(); });
+
+    function initSortable() {
+        if (typeof Sortable === 'undefined') return;
+        new Sortable($('hand'), {
+            animation: 150, delay: 150, delayOnTouchOnly: true,
+            onStart: () => { S.dragging = true; },
+            onEnd: () => {
+                S.dragging = false;
+                S.order = Array.from($('hand').querySelectorAll('.card-wrapper')).map(w => parseInt(w.dataset.cardId, 10));
+                saveOrder();
+                S.handSig = ''; // 最新の手札で描き直す
+                render();
+            }
+        });
+    }
+
+    function renderResult() {
+        const r = S.room;
+        const ps = (r.playerIds || []).map(id => S.players[id]).filter(Boolean);
+        ps.sort((a, b) => (b.score || 0) - (a.score || 0) || (a.rank || 99) - (b.rank || 99));
+        const div = $('finalRanking'); div.innerHTML = '';
+        let rank = 1, prev = null;
+        const medals = ['', '🥇', '🥈', '🥉'];
+        ps.forEach((p, i) => {
+            const sc = p.score || 0;
+            if (prev !== null && sc < prev) rank = i + 1;
+            prev = sc;
+            const item = document.createElement('div');
+            item.className = 'rank-item' + (rank === 1 ? ' rank-1' : '') + (p.id === S.playerId ? ' me' : '');
+            const rk = document.createElement('span'); rk.className = 'rk'; rk.textContent = (medals[rank] || '') + rank + '位';
+            const nm = document.createElement('span'); nm.className = 'nm';
+            nm.textContent = p.name + (p.id === S.playerId ? '（あなた）' : '') + (p.rank ? `　${p.rank}着` : '');
+            const dt = document.createElement('span'); dt.className = 'detail';
+            dt.textContent = `上がりポイント +${p.rankScore || 0}pt ／ お手付き ${p.penaltyScore || 0}pt`;
+            nm.appendChild(dt);
+            const pt = document.createElement('span'); pt.className = 'pt'; pt.textContent = sc + ' pt';
+            item.append(rk, nm, pt);
+            div.appendChild(item);
+        });
+
+        const sig = JSON.stringify(r.deckPairs || []) + (r.joker || '');
+        const pd = $('correctPairs');
+        if (pd.dataset.sig !== sig) {
+            pd.dataset.sig = sig; pd.innerHTML = '';
+            (r.deckPairs || []).forEach(p => {
+                const c = document.createElement('div'); c.className = 'pair-container';
+                (p.maths || [p.math1, p.math2]).forEach((m, i) => {
+                    if (i > 0) { const e = document.createElement('span'); e.className = 'eq'; e.textContent = '＝'; c.appendChild(e); }
+                    const cm = document.createElement('div'); cm.className = 'card small-card'; renderMath(cm, m); c.appendChild(cm);
+                });
+                pd.appendChild(c);
+            });
+            if (r.joker) {
+                const c = document.createElement('div'); c.className = 'pair-container joker';
+                const l = document.createElement('span'); l.textContent = 'ババ：'; l.style.cssText = 'color:var(--red);font-weight:bold;';
+                const cm = document.createElement('div'); cm.className = 'card small-card'; renderMath(cm, r.joker);
+                c.append(l, cm); pd.appendChild(c);
+            }
+        }
+    }
+
+    // ---------- タイマー ----------
+    function currentLimit() {
+        const r = S.room, c = (r && r.config) || {};
+        if (r.status === 'preparing') return c.initialDiscardTime || 60;
+        if (r.status === 'playing') return r.phase === 'draw' ? (c.drawTime || 30) : (c.turnDiscardTime || 20);
+        return 0;
+    }
+
+    function tick() {
+        const r = S.room;
+        if (!S.joined || !r || !S.me || !inGame()) return;
+        if (!(r.status === 'preparing' || r.status === 'playing')) return;
+        const limit = currentLimit();
+        const elapsed = (Date.now() - S.phaseSeenAt) / 1000;
+        const left = Math.max(0, limit - elapsed);
+        const low = left <= 5;
+        $('timerFill').style.width = (limit ? (left / limit) * 100 : 0) + '%';
+        $('timerFill').classList.toggle('low', low);
+        $('timerText').textContent = Math.ceil(left) + '秒';
+        $('timerText').classList.toggle('low', low);
+
+        if (r.status === 'preparing') {
+            const act = (r.playerIds || []).map(id => S.players[id]).filter(p => p && !p.isFinished);
+            const allReady = act.length > 0 && act.every(p => p.isReady);
+            if ((left <= 0 || allReady) && S.autoFired !== S.phaseKey) {
+                S.autoFired = S.phaseKey;
+                startPlaying(left <= 0 ? 'timeout' : 'ready', r.preparedAt);
+            }
+        } else if (r.status === 'playing') {
+            if (r.turn === S.playerId && !S.me.isFinished) {
+                if (left <= 0 && S.autoFired !== S.phaseKey && !S.busy) {
+                    S.autoFired = S.phaseKey;
+                    if (r.phase === 'draw') { toast('時間切れ！ランダムに1枚引きます', 'warn'); drawCard(null); }
+                    else { toast('時間切れ！ターンを終了します', 'warn'); endTurn(); }
+                }
+            } else if (elapsed > limit + WATCHDOG_GRACE && S.autoFired !== S.phaseKey) {
+                // 手番の人の通信が切れていても、ゲームが止まらないようにする
+                S.autoFired = S.phaseKey;
+                forceSkip(r.turnSeq || 0);
+            }
+        }
+    }
+
+    // ---------- ゲーム操作（すべてトランザクションで安全に） ----------
+    async function readGame(tx) {
+        const rs = await tx.get(roomRef());
+        const room = rs.exists ? rs.data() : {};
+        const ids = room.playerIds || [];
+        const docs = await Promise.all(ids.map(id => tx.get(playerRef(id))));
+        const ps = {};
+        docs.forEach(d => { if (d.exists) ps[d.id] = { id: d.id, ...d.data() }; });
+        return { room, ps, ids };
+    }
+
+    async function withBusy(fn) {
+        if (S.busy) return;
+        S.busy = true; render();
+        try { return await fn(); }
+        catch (e) { console.error(e); toast('通信エラー: ' + e.message, 'error', 5000); }
+        finally { S.busy = false; render(); }
+    }
+
+    function startPlaying(reason, preparedAt) {
+        db.runTransaction(async (tx) => {
+            const { room, ps, ids } = await readGame(tx);
+            if (room.status !== 'preparing' || room.preparedAt !== preparedAt) return;
+            const act = ids.filter(id => ps[id] && !ps[id].isFinished);
+            if (reason === 'ready' && !act.every(id => ps[id].isReady)) throw new Error('NOT_READY');
+            const first = ids.find(id => alive(ps[id]));
+            if (!first) return;
+            tx.update(roomRef(), { status: 'playing', turn: first, phase: 'draw', turnSeq: (room.turnSeq || 0) + 1 });
+        }).catch((e) => { if (e.message !== 'NOT_READY') console.error(e); S.autoFired = ''; });
+    }
+
+    function drawCard(index) {
+        return withBusy(async () => {
+            const res = await db.runTransaction(async (tx) => {
+                const { room, ps, ids } = await readGame(tx);
+                const me = ps[S.playerId];
+                if (room.status !== 'playing' || room.turn !== S.playerId || room.phase !== 'draw' || !me) return null;
+                const targetId = prevAlive(ids, ps, S.playerId);
+                if (!targetId) { tx.update(roomRef(), { phase: 'discard', turnSeq: (room.turnSeq || 0) + 1 }); return null; }
+                const tHand = [...ps[targetId].hand];
+                const i = (index == null || index >= tHand.length) ? Math.floor(Math.random() * tHand.length) : index;
+                const card = stripJust(tHand.splice(i, 1)[0]);
+                const myHand = (me.hand || []).map(stripJust);
+                myHand.push({ ...card, isJustDrawn: true });
+                tx.update(playerRef(targetId), { hand: tHand, lastDrawnBy: { name: me.name, card, time: Date.now() } });
+                tx.update(playerRef(S.playerId), { hand: myHand });
+                tx.update(roomRef(), { phase: 'discard', turnSeq: (room.turnSeq || 0) + 1 });
+                return { card, from: ps[targetId].name };
+            });
+            if (res) toast(`${res.from} さんから引きました`, 'info', 2500, res.card.math);
+        });
+    }
+
+    $('discardBtn').addEventListener('click', () => {
+        if (S.selected.length !== 2) return;
+        const [a, b] = S.selected;
+        withBusy(async () => {
+            const res = await db.runTransaction(async (tx) => {
+                const rs = await tx.get(roomRef()); const ms = await tx.get(playerRef(S.playerId));
+                const room = rs.data() || {}; const me = ms.data();
+                if (!me || me.isFinished) return 'ng';
+                const ok = room.status === 'preparing' || (room.status === 'playing' && room.turn === S.playerId && room.phase === 'discard');
+                if (!ok) return 'ng';
+                const hand = me.hand || [];
+                const ca = hand.find(c => c.id === a), cb = hand.find(c => c.id === b);
+                if (!ca || !cb) return 'missing';
+                if (ca.pairId === cb.pairId && ca.pairId !== 'JOKER') {
+                    tx.update(playerRef(S.playerId), { hand: hand.filter(c => c.id !== a && c.id !== b) });
+                    return 'ok';
+                }
+                tx.update(playerRef(S.playerId), { score: FV.increment(-1), penaltyScore: FV.increment(-1) });
+                return 'wrong';
+            });
+            S.selected = [];
+            if (res === 'ok') toast('ペアを捨てました！', 'success', 1500);
+            else if (res === 'wrong') {
+                toast('同値ではありません！ -1 pt', 'error', 2500); vibrate(200);
+                $('hand').classList.add('shake'); setTimeout(() => $('hand').classList.remove('shake'), 350);
+            } else if (res === 'missing') toast('そのカードはもう手札にありません', 'warn');
+            else toast('今は捨てられません', 'warn');
+        });
+    });
+
+    $('readyBtn').addEventListener('click', () => withBusy(async () => {
+        await playerRef(S.playerId).update({ isReady: true });
+    }));
+
+    $('endTurnBtn').addEventListener('click', () => endTurn());
+
+    function endTurn() {
+        return withBusy(async () => {
+            await db.runTransaction(async (tx) => {
+                const { room, ps, ids } = await readGame(tx);
+                const me = ps[S.playerId];
+                if (room.status !== 'playing' || room.turn !== S.playerId || !me) return;
+                tx.update(playerRef(S.playerId), { hand: (me.hand || []).map(stripJust) });
+                const next = nextAlive(ids, ps, S.playerId);
+                if (next) tx.update(roomRef(), { turn: next, phase: 'draw', turnSeq: (room.turnSeq || 0) + 1 });
+            });
+        });
+    }
+
+    function forceSkip(expectedSeq) {
+        db.runTransaction(async (tx) => {
+            const { room, ps, ids } = await readGame(tx);
+            if (room.status !== 'playing' || (room.turnSeq || 0) !== expectedSeq) return null;
+            const cur = room.turn;
+            if (ps[cur]) tx.update(playerRef(cur), { hand: (ps[cur].hand || []).map(stripJust) });
+            const next = nextAlive(ids, ps, cur);
+            if (!next) return null;
+            tx.update(roomRef(), { turn: next, phase: 'draw', turnSeq: (room.turnSeq || 0) + 1 });
+            return ps[cur] ? ps[cur].name : '?';
+        }).then(name => { if (name) toast(`${name} さんの応答がないため、次の人に進みました`, 'warn', 4000); })
+          .catch(e => console.error(e));
+    }
+
+    // 手札が0枚になった人を上がりにする（誰の端末からでも実行でき、二重加点・同着が起きない）
+    function maybeFinishPlayers() {
+        const r = S.room;
+        if (!r || !(r.status === 'preparing' || r.status === 'playing')) return;
+        (r.playerIds || []).forEach(id => {
+            const p = S.players[id];
+            if (p && !p.isFinished && Array.isArray(p.hand) && p.hand.length === 0) finishPlayer(id);
+        });
+    }
+
+    async function finishPlayer(pid) {
+        if (S.finishing.has(pid)) return;
+        S.finishing.add(pid);
+        try {
+            await db.runTransaction(async (tx) => {
+                const { room, ps, ids } = await readGame(tx);
+                const p = ps[pid];
+                if (!(room.status === 'preparing' || room.status === 'playing')) return;
+                if (!p || p.isFinished || !Array.isArray(p.hand) || p.hand.length > 0) return;
+                const order = (room.finishedCount || 0) + 1;
+                const totalN = ids.length;
+                const pts = order < totalN ? totalN - order + 1 : 0;
+                tx.update(playerRef(pid), { isFinished: true, isReady: true, rank: order, rankScore: pts, score: FV.increment(pts) });
+
+                const others = ids.filter(id => id !== pid && ps[id] && !ps[id].isFinished);
+                const upd = { finishedCount: order };
+                if (others.length <= 1) {
+                    if (others.length === 1) {
+                        tx.update(playerRef(others[0]), { isFinished: true, rank: order + 1, rankScore: 0 });
+                        upd.finishedCount = order + 1;
                     }
+                    upd.status = 'finished'; upd.turn = null; upd.phase = null; upd.finishedAt = Date.now();
+                } else if (room.status === 'playing' && room.turn === pid) {
+                    const ps2 = { ...ps, [pid]: { ...p, isFinished: true } };
+                    const next = nextAlive(ids, ps2, pid);
+                    if (next) { upd.turn = next; upd.phase = 'draw'; upd.turnSeq = (room.turnSeq || 0) + 1; }
                 }
-            }, 1000);
-        }
-
-        document.getElementById('readyBtn').addEventListener('click', async () => {
-            document.getElementById('readyBtn').disabled = true; document.getElementById('readyBtn').textContent = "送信中...";
-            await db.collection("rooms").doc(currentRoomId).collection("players").doc(myPlayerId).update({ isReady: true });
-        });
-
-        function startTurnTimer(limitSeconds) {
-            if (timerInterval) return;
-            let time = limitSeconds; document.getElementById('timeLeft').textContent = time;
-            timerInterval = setInterval(() => { time--; document.getElementById('timeLeft').textContent = time; if (time <= 0) { endTurn(); } }, 1000);
-        }
-        function stopTimer() { if (timerInterval) { clearInterval(timerInterval); timerInterval = null; } }
-
-        function renderOpponentHand(targetPlayer) {
-            const oppDiv = document.getElementById('oppHandDiv'); oppDiv.innerHTML = '';
-            const oppHand = targetPlayer.hand || [];
-            oppHand.forEach((cardData, index) => {
-                const cardE = document.createElement('div'); cardE.className = 'card card-back';
-                cardE.onclick = async () => {
-                    if (roomData.phase !== 'draw') return;
-                    const newOppHand = [...oppHand]; const drawnCard = newOppHand.splice(index, 1)[0]; 
-                    drawnCard.isJustDrawn = true; const newMyHand = [...myHandData, drawnCard];
-                    const batch = db.batch();
-                    batch.update(db.collection("rooms").doc(currentRoomId).collection("players").doc(targetPlayer.id), { hand: newOppHand, lastDrawnBy: { name: myData.name, card: drawnCard, time: Date.now() } });
-                    batch.update(db.collection("rooms").doc(currentRoomId).collection("players").doc(myPlayerId), { hand: newMyHand });
-                    batch.update(db.collection("rooms").doc(currentRoomId), { phase: 'discard' }); 
-                    await batch.commit();
-                };
-                oppDiv.appendChild(cardE);
+                tx.update(roomRef(), upd);
             });
-        }
-
-        function renderMyHand() {
-            const hDiv = document.getElementById('hand'); hDiv.innerHTML = ''; selectedCards = []; document.getElementById('discardBtn').disabled = true;
-            myHandData.forEach(cardData => {
-                const wrapper = document.createElement('div'); wrapper.className = 'card-wrapper';
-                // ★ IDを付与してドラッグ後もデータを追えるようにする
-                wrapper.dataset.cardId = cardData.id;
-
-                const cardE = document.createElement('div'); cardE.className = 'card';
-                katex.render(cardData.math, cardE, { throwOnError: false });
-
-                if (cardData.isJustDrawn) {
-                    cardE.classList.add('drawn-card'); 
-                    const label = document.createElement('span'); label.className = "drawn-label"; label.textContent = "今引いたカード";
-                    wrapper.appendChild(cardE); wrapper.appendChild(label);
-                } else {
-                    wrapper.appendChild(cardE);
-                }
-
-                cardE.onclick = () => {
-                    const isAlreadySelected = selectedCards.find(c => c.id === cardData.id);
-                    if (isAlreadySelected) { selectedCards = selectedCards.filter(c => c.id !== cardData.id); cardE.classList.remove('selected'); }
-                    else { if (selectedCards.length < 2) { selectedCards.push(cardData); cardE.classList.add('selected'); } }
-                    document.getElementById('discardBtn').disabled = selectedCards.length !== 2;
-                };
-                hDiv.appendChild(wrapper);
-            });
-        }
-
-        document.getElementById('discardBtn').addEventListener('click', async () => {
-            if (selectedCards.length !== 2) return;
-            const card1 = selectedCards[0]; const card2 = selectedCards[1];
-            if (card1.pairId === card2.pairId && card1.pairId !== 'JOKER') {
-                const newHand = myHandData.filter(c => c.id !== card1.id && c.id !== card2.id);
-                await db.collection("rooms").doc(currentRoomId).collection("players").doc(myPlayerId).update({ hand: newHand });
-            } else {
-                alert("同値ではありません！ -1 pt");
-                await db.collection("rooms").doc(currentRoomId).collection("players").doc(myPlayerId).update({ 
-                    score: firebase.firestore.FieldValue.increment(-1), penaltyScore: firebase.firestore.FieldValue.increment(-1)
-                });
-                selectedCards = []; document.getElementById('discardBtn').disabled = true;
-                document.querySelectorAll('.card:not(.card-back)').forEach(el => el.classList.remove('selected'));
-            }
-        });
-
-        document.getElementById('endTurnBtn').addEventListener('click', () => { endTurn(); });
-        async function endTurn() {
-            stopTimer();
-            const cleanHand = myHandData.map(c => { const newC = { ...c }; delete newC.isJustDrawn; return newC; });
-            await db.collection("rooms").doc(currentRoomId).collection("players").doc(myPlayerId).update({ hand: cleanHand });
-
-            const myIndex = roomData.playerIds.indexOf(myPlayerId);
-            let nextPlayerId = null;
-            for (let i = 1; i < roomData.playerIds.length; i++) {
-                let idx = (myIndex + i) % roomData.playerIds.length;
-                let pId = roomData.playerIds[idx];
-                if (allPlayersData.find(p => p.id === pId && !p.isFinished)) { nextPlayerId = pId; break; }
-            }
-            if (nextPlayerId) await db.collection("rooms").doc(currentRoomId).update({ turn: nextPlayerId, phase: 'draw' });
-        }
-
-        function showFinalResults() {
-            const rankingDiv = document.getElementById('finalRanking'); rankingDiv.innerHTML = '';
-            
-            const sortedPlayers = [...allPlayersData].sort((a, b) => b.score - a.score);
-
-            let currentRank = 1;
-            let previousScore = null;
-
-            sortedPlayers.forEach((p, index) => {
-                if (previousScore !== null && p.score < previousScore) { currentRank = index + 1; }
-                previousScore = p.score;
-
-                const div = document.createElement('div');
-                div.className = 'rank-item ' + (currentRank === 1 ? 'rank-1' : '');
-                div.innerHTML = `
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <span>${currentRank}位： ${p.name} <span style="font-size:14px; color:#7f8c8d; font-weight:normal;">(${p.rank}着)</span></span>
-                        <span style="font-size:24px; color:#c0392b;">総合: <b>${p.score || 0}</b> pt</span>
-                    </div>
-                    <span class="score-detail">（上がりポイント: +${p.rankScore || 0}pt / お手付き減点: ${p.penaltyScore || 0}pt）</span>
-                `;
-                rankingDiv.appendChild(div);
-            });
-
-            const pairsDiv = document.getElementById('correctPairsDiv'); pairsDiv.innerHTML = '';
-            if (roomData.deckPairs) {
-                roomData.deckPairs.forEach(p => {
-                    const c = document.createElement('div'); c.className = 'pair-container';
-                    const maths = p.maths || [p.math1, p.math2];
-                    maths.forEach(m => {
-                        const cm = document.createElement('div'); cm.className = 'card small-card'; katex.render(m, cm, { throwOnError: false });
-                        c.appendChild(cm);
-                    });
-                    pairsDiv.appendChild(c);
-                });
-            }
-        }
-
-        window.addEventListener("beforeunload", () => {
-            if (myPlayerId && currentRoomId) { db.collection("rooms").doc(currentRoomId).collection("players").doc(myPlayerId).delete(); }
-        });
-    </script>
+        } catch (e) { console.error(e); }
+        finally { S.finishing.delete(pid); }
+    }
+})();
+</script>
 </body>
 </html>
